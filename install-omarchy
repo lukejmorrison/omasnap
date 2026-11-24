@@ -21,4 +21,14 @@ cmake -S "$repo_dir" -B "$build_dir" -G Ninja \
 cmake --build "$build_dir" --parallel
 cmake --install "$build_dir"
 
+nautilus_ext_dir="${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions"
+mkdir -p "$nautilus_ext_dir"
+install -m 644 "$repo_dir/packaging/nautilus-python/omasnap.py" \
+  "$nautilus_ext_dir/omasnap.py"
+
+if command -v update-desktop-database >/dev/null; then
+  update-desktop-database "${prefix}/share/applications" >/dev/null 2>&1 || true
+fi
+
 "$prefix/bin/omasnap" --version
+printf 'Files: right-click an image and choose Edit in OmaSnap (restart Files if it is already open)\n'

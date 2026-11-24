@@ -277,6 +277,12 @@ error instead of opening an empty editor.
 File URLs are accepted too. A saved capture notification's "Click to edit" action launches
 `omasnap` on the finished screenshot, so it can be reopened and re-annotated.
 
+In Omarchy Files (Nautilus), right-click a single image and choose **Edit in OmaSnap**.
+`install-omarchy` drops that action into
+`~/.local/share/nautilus-python/extensions/omasnap.py`. Restart Files after installing
+(`nautilus -q`) so the menu item appears. The same desktop file also lists OmaSnap under
+**Open With…** for image MIME types; Image Viewer stays the default.
+
 ### Recent captures
 
 Every capture finished from the editor (copied, saved, or both) keeps its working

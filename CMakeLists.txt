@@ -215,3 +215,6 @@ install(FILES assets/JetBrainsMono-OFL.txt assets/Inter-OFL.txt
 install(FILES omasnap.desktop
   DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
 )
+install(FILES packaging/nautilus-python/omasnap.py
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/nautilus-python/extensions"
+)
