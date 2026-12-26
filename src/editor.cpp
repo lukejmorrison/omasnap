@@ -17,7 +17,9 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <QApplication>
+#include <QBrush>
 #include <QClipboard>
+#include <QColor>
 #include <QCursor>
 #include <QDateTime>
 #include <QDebug>
@@ -29,6 +31,7 @@
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QHash>
+#include <QImage>
 #include <QKeyEvent>
 #include <QLineF>
 #include <QLinearGradient>
@@ -276,20 +279,25 @@ bool isBoxResize(CaptureEditor::Interaction interaction) {
 }
 
 void paintCheckerboard(QPainter &painter, const QRectF &bounds, qreal cell) {
-  painter.fillRect(bounds, QColor(245, 245, 247));
-  painter.setPen(Qt::NoPen);
-  painter.setBrush(QColor(170, 172, 178));
-  const int columns = std::max(1, static_cast<int>(std::ceil(bounds.width() / cell)));
-  const int rows = std::max(1, static_cast<int>(std::ceil(bounds.height() / cell)));
-  for (int row = 0; row < rows; ++row) {
-    for (int column = 0; column < columns; ++column) {
-      if (((row + column) & 1) == 0)
-        continue;
-      painter.fillRect(QRectF(bounds.left() + column * cell,
-                              bounds.top() + row * cell, cell, cell),
-                       QColor(170, 172, 178));
-    }
-  }
+  // Store one full repeat at the hole preview's native cell size.
+  constexpr int side = 8;
+  static const QImage tile = [] {
+    QImage image(2 * side, 2 * side, QImage::Format_RGB32);
+    image.fill(QColor(245, 245, 247));
+    QPainter pattern(&image);
+    const QColor dark(170, 172, 178);
+    pattern.fillRect(side, 0, side, side, dark);
+    pattern.fillRect(0, side, side, side, dark);
+    pattern.end();
+    return image;
+  }();
+  QBrush brush(tile);
+  brush.setTransform(QTransform::fromTranslate(bounds.left(), bounds.top())
+                         .scale(cell / side, cell / side));
+  painter.save();
+  painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+  painter.fillRect(bounds, brush);
+  painter.restore();
 }
 
 /// How far from an edge a press still counts as grabbing it: wide enough to
@@ -5959,8 +5967,9 @@ void CaptureEditor::mouseReleaseEvent(QMouseEvent *event) {
       interaction_ = Interaction::None;
       if (matches.isEmpty() && !pixelClipLargeEnough(area) &&
           pixelClipSnapEnabled_) {
-        trySnapAt(dragStart_);
+        // Drop the lasso seed before snapping so a hit keeps its contour.
         pixelClipPoints_.clear();
+        trySnapAt(dragStart_);
         updatePointerCursor();
         update();
         return;

@@ -12,8 +12,10 @@
 #include "image-fixture.hpp"
 
 #include <QApplication>
+#include <QColor>
 #include <QDir>
 #include <QFileInfo>
+#include <QImage>
 #include <QPainter>
 #include <QTest>
 
@@ -710,6 +712,39 @@ bool runClipMappingSmoke(QApplication &application, const QString &outputRoot,
     if (!saveGrab(editor, outputRoot + QStringLiteral("-clip-pin-wheel.png"),
                   error))
       return false;
+    editor.close();
+  }
+
+  // A click starts a one-point lasso. Discard that seed on a miss, but
+  // preserve the detected outline when the click finds an object.
+  for (const bool hit : {false, true}) {
+    QImage image = diskImage();
+    if (!hit)
+      image.fill(QColor(20, 20, 40));
+    CaptureEditor editor(fixtureCapture(image), CaptureEditor::CaptureMode::File);
+    editor.resize(800, 600);
+    editor.show();
+    application.processEvents();
+    QTest::keyClick(&editor, Qt::Key_V);
+    QTest::keyClick(&editor, Qt::Key_V);
+    QTest::mouseClick(&editor, Qt::LeftButton, Qt::NoModifier,
+                      screenOf(editor, 32, 32));
+    application.processEvents();
+    if (!hit && (!editor.pixelClipPointsForTest().isEmpty() ||
+                 !editor.pixelClipRectForTest().isEmpty())) {
+      error = QStringLiteral("missed click left a stray lasso point or mask");
+      return false;
+    }
+    if (hit) {
+      const ClipOp locked = editor.lockedClipOpForTest();
+      const QImage tile = copyMasked(image, locked);
+      if (locked.shape != ClipShape::Lasso || tile.isNull() ||
+          tile.pixelColor(3, 3).alpha() != 0 ||
+          tile.pixelColor(tile.rect().center()).alpha() != 255) {
+        error = QStringLiteral("lasso click lost the snapped disk outline");
+        return false;
+      }
+    }
     editor.close();
   }
 
